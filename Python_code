@@ -1,0 +1,116 @@
+## This Python code computes the total population of the positive solution to a reaction-diffusion equation, as explored in
+## Rickes, A. and Braverman, E. On average population levels for models with directed diffusion in heterogeneous environments, 2026. arXiv: 2601.03473.
+
+import numpy as np
+from numpy import linalg as LA
+from PIL import Image
+import matplotlib.pyplot as plt
+
+## Choose functions K, P and r ##
+def K(x):
+  K=2+np.cos(np.pi*x)
+  return K
+
+def P(x):
+  P=1+np.cos(np.pi*x)/5
+  return P
+
+def r(x):
+  r=np.exp(4*np.cos(np.pi*x))
+  return r
+
+## Parameters ##
+M=1                               # Interval size
+N=500                             # Number of interval partitions
+Dx=M/N                            # Size of each partition
+x=[i*Dx for i in range(0,N+1)]    # Parition points
+
+## The function integral(d) has as input the diffusion coefficient d. The function computes the solution 
+## of d\Delta(u/P)+ru(1-u/K)=0 with Neumann boundary condition by doing the substitution w=u/P, applying
+## a finite differences method, leading to a system of nonlinear equations, which is solved through 
+## Newton's method. Finally, the output of this functions is the integral of u. ##
+def integral(d):
+
+  ## Newton's method to compute the positive solution w_d of the nonlinear system d\Delta w+rPw(1-Pw/K)=0  
+  ## with Neumann boundary condition. ##
+  w=np.zeros(N+1)
+  w0=w+10
+
+  for k in range(0,100):
+    A=np.zeros([N+1,N+1])
+    F=np.zeros(N+1)
+    for i in range(0,N+1):
+      if i==0:
+        A[i,i]=-d/(Dx**2)+r(x[i])*P(x[i])-(2*r(x[i])*(P(x[i])**2)*w0[i])/K(x[i])
+        A[i,i+1]=d/(Dx**2)
+
+        F[i]=(w0[i+1]-w0[i])*d/(Dx**2)+r(x[i])*P(x[i])*w0[i]*(1-(P(x[i])*w0[i])/K(x[i]))
+      elif i==N:
+        A[i,i]=-d/(Dx**2)+r(x[i])*P(x[i])-(2*r(x[i])*(P(x[i])**2)*w0[i])/K(x[i])
+        A[i,i-1]=d/(Dx**2)
+
+        F[i]=(w0[i-1]-w0[i])*d/(Dx**2)+r(x[i])*P(x[i])*w0[i]*(1-(P(x[i])*w0[i])/K(x[i]))
+      else:
+        A[i,i]=-2*d/(Dx**2)+r(x[i])*P(x[i])-(2*r(x[i])*(P(x[i])**2)*w0[i])/K(x[i])
+        A[i,i-1]=d/(Dx**2)
+        A[i,i+1]=d/(Dx**2)
+
+        F[i]=(w0[i+1]-2*w0[i]+w0[i-1])*d/(Dx**2)+r(x[i])*P(x[i])*w0[i]*(1-(P(x[i])*w0[i])/K(x[i]))
+
+    w=w0-np.dot(LA.inv(A),F)
+
+    if LA.norm(w-w0)<1e-30:
+      break
+    w0=w
+
+  ## Compute the solution u_d of the original problem ##
+  sol=[w[i]*P(x[i]) for i in range(0,N+1)]
+
+  ## Compute the integral of u_d ##
+  sum=0
+  for i in range(0,N+1):
+    sum=sum+sol[i]
+  sum=sum/(N+1)
+
+  return sum
+
+## Choose 80 values of d in the interval [0,10^3), equally spaced on a logarithmic scale.  
+## A logarithmic scale is used to facilitate the visualization of the total population function,  
+## which typically varies rapidly for small values of d and more slowly for larger values.
+## Then computes the integral of u_d for each chosen value of d. ##
+d=np.logspace(-5,3, 80)
+integ=[integral(x) for x in d]
+
+
+## Computes the integral of the carrying capacity K, and creates a constant vector with this value. ##
+integK=0
+for i in range(0,10001):
+  integK=integK+K(i*1/10000)
+integK=integK/10001
+vecintegK=0*d+integK
+
+## Computes the asymptotic value of the total population of u_d as d goes to infinity, and creates a 
+## constant vector with this value. ##
+integrP=0
+integrKP2=0
+integP=0
+for i in range(0,10001):
+  integrP=integrP+r(i*1/10000)*P(i*1/10000)
+  integrKP2=integrKP2+r(i*1/10000)*(P(i*1/10000)**2)/K(i*1/10000)
+  integP=integP+P(i*1/10000)
+integrP=integrP/10001
+integrKP2=integrKP2/10001
+integP=integP/10001
+
+vecinfty=0*d+integrP*integP/integrKP2
+
+## Plotting the graph of the total population M(d) as a function of d. ##
+
+plt.figure(figsize=(10, 6))
+plt.semilogx(d,vecintegK,color='red',label="$M(0)$")
+plt.semilogx(d,vecinfty,color='purple',label="$M(+\infty)$")
+plt.semilogx(d,integ,color='tab:blue',label="$M(d)$")
+plt.legend(fontsize=12)
+plt.xlabel("Diffusion Coefficient = $d$",fontsize=12)
+plt.xticks(fontsize=12)
+plt.yticks(fontsize=12)
