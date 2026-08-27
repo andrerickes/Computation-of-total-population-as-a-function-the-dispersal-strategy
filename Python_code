@@ -21,7 +21,7 @@ def r(x):
 
 ## Parameters ##
 M=1                               # Interval size
-N=500                             # Number of interval partitions
+N=800                             # Number of interval partitions
 Dx=M/N                            # Size of each partition
 x=[i*Dx for i in range(0,N+1)]    # Parition points
 
